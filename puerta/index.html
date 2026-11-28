@@ -27,13 +27,36 @@ a.wa{background:var(--wa);color:#fff;text-decoration:none;font-weight:700;font-s
 a.wa.ya{background:#cfe9d9;color:var(--ok)}
 a.ver{color:var(--gold);font-size:13px;font-weight:600;text-decoration:none;white-space:nowrap}
 .aviso{color:#9b3a2a;background:#fbe9e5;border-radius:12px;padding:14px}
+.scan{display:block;width:100%;font:inherit;font-weight:700;font-size:18px;border:0;border-radius:14px;padding:16px;background:var(--dark);color:#fff;cursor:pointer;margin-bottom:18px}
+#camara{position:fixed;inset:0;background:#000;z-index:10;display:flex;flex-direction:column;align-items:center;justify-content:center}
+#camara[hidden]{display:none}
+#video{width:100%;height:100%;object-fit:cover;position:absolute;inset:0}
+#mira{position:relative;width:240px;height:240px;border:4px solid rgba(255,255,255,.85);border-radius:22px;box-shadow:0 0 0 2000px rgba(0,0,0,.35)}
+#ayuda{position:relative;color:#fff;font-size:17px;font-weight:600;margin:18px 16px 0;text-align:center}
+#cerrar{position:absolute;top:max(16px,env(safe-area-inset-top));right:16px;font:inherit;font-weight:700;font-size:16px;border:0;border-radius:99px;padding:10px 18px;background:rgba(255,255,255,.9);color:#000;z-index:12}
+#resultado{position:absolute;inset:0;z-index:11;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:30px;color:#fff}
+#resultado[hidden]{display:none}
+#resultado.ok{background:#1f8a4c}#resultado.ya{background:#b7791f}#resultado.mal{background:#b3261e}
+#resultado .grande{font-size:30px;font-weight:700;line-height:1.2}
+#resultado .sub{white-space:pre-line;color:#fff;font-size:18px;margin-top:12px;opacity:.95}
+#resultado .sig{margin-top:34px;font-size:16px;font-weight:700;background:rgba(255,255,255,.2);border-radius:99px;padding:12px 22px}
 </style></head>
 <body><main class="wrap">
   <h1>Mis entradas · Denver</h1>
   <p class="sub">Toca el botón verde y se abre WhatsApp con su entrada lista. Solo das enviar.</p>
   <div class="tope" id="tope"></div>
+  <button class="scan" id="escanear" hidden>📷 Escanear entradas en la puerta</button>
   <div id="lista"><p class="sub">Cargando…</p></div>
 </main>
+<div id="camara" hidden>
+  <video id="video" playsinline muted autoplay></video>
+  <canvas id="lienzo" hidden></canvas>
+  <div id="mira"></div>
+  <p id="ayuda">Apunta al código de la entrada</p>
+  <button id="cerrar">Cerrar</button>
+  <div id="resultado" hidden></div>
+</div>
+<script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js"></script>
 <script>
 const SUPABASE_URL = 'https://vevvouhnytkfkvrwlfoh.supabase.co';
 const SUPABASE_LLAVE = 'sb_publishable_nJiWG8fAvfaye3XLHdEB7A_GrYFXwua';
@@ -106,7 +129,71 @@ document.addEventListener('click', async e => {
   const datos = await rpc('lista_entradas', {p_clave: clave});
   if (!datos) { $('tope').hidden = true; $('lista').innerHTML = '<p class="aviso">No pude abrir la lista: la clave no sirve o no hay señal.</p>'; return; }
   filas = datos.filter(r => EVENTOS[r.evento]);
+  $('escanear').hidden = false;
   pintar();
 })();
+
+// ---- Escáner de la puerta: lee el QR aquí mismo (donde ya está la clave) y marca la llegada ----
+let stream = null, escaneando = false, ultimo = '', ultimoT = 0, ocupado = false;
+const horaCorta = d => new Date(d).toLocaleTimeString('es-US', {hour: 'numeric', minute: '2-digit'});
+// Evento que está ocurriendo ahora: la clase hasta la 1 p. m., el café después.
+const eventoAhora = () => new Date().getHours() < 13 ? 'piel-de-angel-2026-11-28' : 'cafe-navideno-2026-11-28';
+function mostrar(tipo, grande, sub){
+  const r = $('resultado');
+  r.className = tipo;
+  r.innerHTML = `<div class="grande">${esc(grande)}</div><div class="sub">${esc(sub)}</div><div class="sig">Toca para escanear la siguiente</div>`;
+  r.hidden = false;
+}
+$('resultado').addEventListener('click', () => { $('resultado').hidden = true; });
+async function alLeer(texto){
+  const m = texto.match(/[?&]id=([0-9a-f-]{36})/i);
+  const clave_ = m ? m[1] : texto, ahora = Date.now();
+  if (clave_ === ultimo && ahora - ultimoT < 4000) return;   // el mismo código sigue frente a la cámara
+  ultimo = clave_; ultimoT = ahora;
+  if (!m) return mostrar('mal', 'Este código no es una entrada', 'Pídele que abra el enlace de su entrada.');
+  const r = filas.find(x => x.id === m[1]);
+  if (!r) return mostrar('mal', 'No encontré esta entrada', 'No está en tu lista. Búscala por su nombre.');
+  const ev = EVENTOS[r.evento];
+  if (r.evento !== eventoAhora()) return mostrar('ya', `Ojo: la entrada de ${r.nombre} es para ${ev.titulo.replace(/^\S+\s/, '')}`, 'No la marqué. Si es para este evento, búscala por su nombre en la lista.');
+  if (r.llego_en) return mostrar('ya', `${r.nombre} ya había entrado`, `Quedó marcada a las ${horaCorta(r.llego_en)}`);
+  ocupado = true;
+  const ok = await rpc('marcar_entrada', {p_clave: clave, p_id: r.id, p_que: 'llego'});
+  ocupado = false;
+  if (!ok) { ultimo = ''; return mostrar('mal', 'No se pudo marcar', 'Revisa la señal y escanéala otra vez.'); }
+  r.llego_en = new Date().toISOString();
+  try { navigator.vibrate && navigator.vibrate(150); } catch (e) {}
+  const llegaron = filas.filter(x => x.evento === r.evento && x.llego_en).length;
+  const total = filas.filter(x => x.evento === r.evento).length;
+  mostrar('ok', `✓ Bienvenida, ${r.nombre.trim().split(/\s+/)[0]}`, `${r.nombre} · llegó a las ${horaCorta(r.llego_en)}\nVan ${llegaron} de ${total}`);
+}
+function leer(){
+  if (!escaneando) return;
+  const v = $('video');
+  if (v.readyState >= 2 && $('resultado').hidden && !ocupado && window.jsQR) {
+    const c = $('lienzo'), k = Math.min(1, 720 / Math.max(v.videoWidth, v.videoHeight));
+    c.width = Math.round(v.videoWidth * k); c.height = Math.round(v.videoHeight * k);
+    const x = c.getContext('2d', {willReadFrequently: true});
+    x.drawImage(v, 0, 0, c.width, c.height);
+    const q = jsQR(x.getImageData(0, 0, c.width, c.height).data, c.width, c.height, {inversionAttempts: 'dontInvert'});
+    if (q && q.data) alLeer(q.data);
+  }
+  requestAnimationFrame(leer);
+}
+$('escanear').addEventListener('click', async () => {
+  $('camara').hidden = false; $('ayuda').textContent = 'Apunta al código de la entrada';
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({video: {facingMode: 'environment'}, audio: false});
+  } catch (e) {
+    $('ayuda').textContent = 'No pude abrir la cámara. Dale permiso a Safari para usar la cámara (Ajustes › Safari › Cámara) y vuelve a intentarlo.';
+    return;
+  }
+  const v = $('video'); v.srcObject = stream; await v.play().catch(() => {});
+  escaneando = true; requestAnimationFrame(leer);
+});
+$('cerrar').addEventListener('click', () => {
+  escaneando = false;
+  if (stream) stream.getTracks().forEach(t => t.stop());
+  stream = null; $('camara').hidden = true; $('resultado').hidden = true; pintar();
+});
 </script>
 </body></html>
