@@ -86,7 +86,9 @@ const SUPABASE_URL = 'https://vevvouhnytkfkvrwlfoh.supabase.co';
 const SUPABASE_LLAVE = 'sb_publishable_nJiWG8fAvfaye3XLHdEB7A_GrYFXwua';
 const EVENTOS = {
   'piel-de-angel-2026-11-28': {titulo: 'Piel de Ángel · Clase de automaquillaje', cuando: 'Sábado 28 de noviembre · 9:00 a. m.'},
-  'cafe-navideno-2026-11-28': {titulo: 'Café navideño entre amigas ☕🎄', cuando: 'Sábado 28 de noviembre · 6:00 p. m.', tema: 'navidad'}
+  'cafe-navideno-2026-11-28': {titulo: 'Café navideño entre amigas ☕🎄', cuando: 'Sábado 28 de noviembre · 6:00 p. m.', tema: 'navidad'},
+  'piel-de-angel-2026-12-01-miami': {titulo: 'Piel de Ángel · Edición Navidad', cuando: 'Martes 1 de diciembre · 7:30 p. m.', zona: 'Doral, Miami'},
+  'piel-de-angel-2026-12-03-orlando': {titulo: 'Piel de Ángel · Edición Navidad', cuando: 'Jueves 3 de diciembre · 7:00 p. m.', zona: 'Central Florida Pkwy, Orlando'}
 };
 const $ = id => document.getElementById(id);
 const id = new URLSearchParams(location.search).get('id') || '';
@@ -110,7 +112,7 @@ function marcarLlegada(llego){
   if (!e || !EVENTOS[e.evento]) return noEncontrada();
   const ev = EVENTOS[e.evento];
   if (ev.tema) { document.body.classList.add(ev.tema); document.querySelector('meta[name=theme-color]').content = '#7a0f1d'; }
-  const dir = e.direccion || '4692 Beeler Ct, Denver, CO 80238';
+  const dir = e.direccion || ev.zona || '';
   document.title = 'Entrada de ' + e.nombre + ' · ' + ev.titulo;
   $('titulo').textContent = ev.titulo;
   $('nombre').textContent = e.nombre;
