@@ -69,7 +69,7 @@ body.navidad{--cream:#f6efe6;--gold:#b8892f;--line:#e4d3c3;background:radial-gra
     <div class="corte"></div>
     <div class="datos">
       <div class="dato"><small>Cuándo</small><div id="cuando"></div></div>
-      <div class="dato"><small>Dónde <span class="nueva">DIRECCIÓN NUEVA</span></small><div id="donde"></div><a id="mapa" target="_blank" rel="noopener">Abrir en el mapa ↗</a></div>
+      <div class="dato"><small>Dónde <span class="nueva" id="nueva" hidden>DIRECCIÓN NUEVA</span></small><div id="donde"></div><a id="mapa" target="_blank" rel="noopener">Abrir en el mapa ↗</a></div>
     </div>
     <div class="qr"><div id="codigo"></div><p>Muestra este código en la puerta</p></div>
     <div class="acciones">
@@ -118,6 +118,7 @@ function marcarLlegada(llego){
   $('nombre').textContent = e.nombre;
   $('cuando').textContent = ev.cuando;
   $('donde').textContent = dir;
+  if (e.evento.endsWith('2026-11-28')) $('nueva').hidden = false;
   $('mapa').href = 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(dir);
   const qr = qrcode(0, 'M'); qr.addData(location.origin + '/entrada?id=' + id); qr.make();
   $('codigo').innerHTML = qr.createSvgTag({cellSize: 6, margin: 0, scalable: true});
