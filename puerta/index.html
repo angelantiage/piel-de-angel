@@ -61,12 +61,14 @@ a.ver{color:var(--gold);font-size:13px;font-weight:600;text-decoration:none;whit
 const SUPABASE_URL = 'https://vevvouhnytkfkvrwlfoh.supabase.co';
 const SUPABASE_LLAVE = 'sb_publishable_nJiWG8fAvfaye3XLHdEB7A_GrYFXwua';
 const SITIO = 'https://piel-de-angel-angel-guerra.vercel.app';
-const DIRECCION = '4692 Beeler Ct, Denver, CO 80238';
 const TOPE_DIA = 15;
+// Solo los eventos que vienen. "fecha" decide qué evento escanea la puerta ese día.
 const EVENTOS = {
-  'piel-de-angel-2026-11-28': {titulo: '☀️ Clase de automaquillaje · 9:00 a. m.', nombre: 'la clase de automaquillaje Piel de Ángel', hora: '9:00 a. m.', corta: 'a las 9'},
-  'cafe-navideno-2026-11-28': {titulo: '☕ Café navideño · 6:00 p. m.', nombre: 'el café navideño entre amigas', hora: '6:00 p. m.', corta: 'a las 6'}
+  'piel-de-angel-2026-12-01-miami': {titulo: '🎄 Miami · martes 1 dic · 7:30 p. m.', nombre: 'Piel de Ángel · Edición Navideña', fecha: '2026-12-01', cuando: 'Martes 1 de diciembre · 7:30 p. m.', dir: '10395 NW 41st St, Ofc 250, Doral, FL 33178'},
+  'piel-de-angel-2026-12-03-orlando': {titulo: '🎄 Orlando · jueves 3 dic · 7:00 p. m.', nombre: 'Piel de Ángel · Edición Navideña', fecha: '2026-12-03', cuando: 'Jueves 3 de diciembre · 7:00 p. m.', dir: ''}
 };
+// Pruebas de Angel y registros repetidos: no cuentan ni salen en la lista.
+const FUERA = new Set(['fbf32174-ce42-4a56-9227-6d1cd2ddf833', '3a77d9bf-e2e3-469c-8092-ac5f5b08713a', 'e615afd7-b61f-4f03-a732-29c53c643528']);
 const $ = id => document.getElementById(id);
 // La clave llega una sola vez en el enlace (#clave=...), se guarda en este teléfono y se borra de la barra.
 let clave = null;
@@ -87,7 +89,7 @@ function waNumero(tel){
 }
 function mensaje(r){
   const ev = EVENTOS[r.evento], primer = r.nombre.trim().split(/\s+/)[0];
-  return `¡Hola, ${primer}! 💛 Soy Ángel Guerra.\n\nAquí tienes tu entrada personal para ${ev.nombre}:\n${SITIO}/entrada?id=${r.id}\n\n📅 Sábado 28 de noviembre · ${ev.hora}\n📍 Ojo, la dirección cambió: ${DIRECCION}\n\nÁbrela y toca «Sí, ahí estaré» para guardar tu lugar. En la puerta solo muestras el código.\n\nNos vemos el sábado 28 ${ev.corta} en Denver ✨`;
+  return `¡Hola, ${primer}! 💛 Soy Ángel Guerra.\n\nAquí tienes tu entrada personal para ${ev.nombre}:\n${SITIO}/entrada?id=${r.id}\n\n📅 ${ev.cuando}` + (ev.dir ? `\n📍 ${ev.dir}` : '') + `\n\nÁbrela y toca «Sí, ahí estaré» para guardar tu lugar. En la puerta solo muestras el código. ✨`;
 }
 const hoy = d => d && new Date(d).toDateString() === new Date().toDateString();
 const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -128,7 +130,7 @@ document.addEventListener('click', async e => {
   if (!clave) { $('tope').hidden = true; $('lista').innerHTML = '<p class="aviso">Esta página necesita tu enlace con clave. Ábrela desde el enlace que te pasó Claude.</p>'; return; }
   const datos = await rpc('lista_entradas', {p_clave: clave});
   if (!datos) { $('tope').hidden = true; $('lista').innerHTML = '<p class="aviso">No pude abrir la lista: la clave no sirve o no hay señal.</p>'; return; }
-  filas = datos.filter(r => EVENTOS[r.evento]);
+  filas = datos.filter(r => EVENTOS[r.evento] && !FUERA.has(r.id));
   $('escanear').hidden = false;
   pintar();
 })();
@@ -136,8 +138,9 @@ document.addEventListener('click', async e => {
 // ---- Escáner de la puerta: lee el QR aquí mismo (donde ya está la clave) y marca la llegada ----
 let stream = null, escaneando = false, ultimo = '', ultimoT = 0, ocupado = false;
 const horaCorta = d => new Date(d).toLocaleTimeString('es-US', {hour: 'numeric', minute: '2-digit'});
-// Evento que está ocurriendo ahora: la clase hasta la 1 p. m., el café después.
-const eventoAhora = () => new Date().getHours() < 13 ? 'piel-de-angel-2026-11-28' : 'cafe-navideno-2026-11-28';
+// Evento de hoy (según la fecha del teléfono).
+const hoyISO = () => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0'); };
+const eventoAhora = () => Object.keys(EVENTOS).find(k => EVENTOS[k].fecha === hoyISO()) || null;
 function mostrar(tipo, grande, sub){
   const r = $('resultado');
   r.className = tipo;
