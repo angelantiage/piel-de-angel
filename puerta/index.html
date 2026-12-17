@@ -102,11 +102,11 @@ function pintar(){
   for (const ev of Object.keys(EVENTOS)) {
     const del = filas.filter(r => r.evento === ev);
     const n = k => del.filter(r => r[k]).length;
-    html += `<h2>${EVENTOS[ev].titulo}</h2><p class="cuenta">${del.length} inscritas · ${n('entrada_enviada_en')} con entrada · ${n('confirmada_en')} confirmadas · ${n('llego_en')} llegaron</p>`;
+    html += `<h2>${EVENTOS[ev].titulo}</h2><p class="cuenta">${del.length} inscritas · ${n('entrada_enviada_en')} con entrada · ${n('confirmada_en')} confirmadas${ev.startsWith('glam-')?' · '+n('pagado_en')+' pagaron':''} · ${n('llego_en')} llegaron</p>`;
     for (const r of del) {
       const enviada = !!r.entrada_enviada_en;
       html += `<div class="fila"><div class="quien"><strong>${esc(r.nombre)}</strong><span>${esc(r.telefono || '')}</span>
-        <div class="marcas"><span class="m ${enviada?'si':''}">${enviada?'Enviada':'Sin enviar'}</span><span class="m ${r.confirmada_en?'si':''}">${r.confirmada_en?'Confirmó ✓':'Sin confirmar'}</span><button class="m llega ${r.llego_en?'si':''}" data-llega="${r.id}">${r.llego_en?'Llegó ✓':'Marcar llegada'}</button></div></div>
+        <div class="marcas"><span class="m ${enviada?'si':''}">${enviada?'Enviada':'Sin enviar'}</span>${ev.startsWith('glam-')?`<span class="m ${r.pagado_en?'si':''}">${r.pagado_en?'Pagó 💳':'Sin pagar'}</span>`:''}<span class="m ${r.confirmada_en?'si':''}">${r.confirmada_en?'Confirmó ✓':'Sin confirmar'}</span><button class="m llega ${r.llego_en?'si':''}" data-llega="${r.id}">${r.llego_en?'Llegó ✓':'Marcar llegada'}</button></div></div>
         <a class="ver" href="/entrada?id=${r.id}" target="_blank">Ver</a>
         <a class="wa ${enviada?'ya':''}" data-id="${r.id}" target="_blank" rel="noopener" href="https://wa.me/${waNumero(r.telefono)}?text=${encodeURIComponent(mensaje(r))}">${enviada?'Reenviar':'WhatsApp'}</a></div>`;
     }
