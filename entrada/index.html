@@ -27,6 +27,12 @@ h1{font-family:'Playfair Display',Georgia,serif;font-weight:600;font-size:25px;l
 .dato a{color:var(--gold);font-weight:600;font-size:14px}
 .nueva[hidden]{display:none}
 .nueva{display:inline-block;background:#fbe9d7;color:#8a5a1e;font-size:11px;font-weight:700;border-radius:99px;padding:2px 8px;margin-left:6px;letter-spacing:.04em;vertical-align:2px}
+.pendiente{padding:18px 24px 4px;text-align:center}
+.pendiente .aviso{font-weight:700;font-size:17px;margin:0 0 8px;color:#9a3412}
+.pendiente p{margin:0 0 14px;line-height:1.45}
+.pendiente .btn{display:block;text-decoration:none;text-align:center;padding:14px;border-radius:14px;color:#fff}
+.pendiente .nota{font-size:13px;color:var(--muted);margin:12px 0 0}
+.sinpago{background:#fee2e2;color:#991b1b;font-weight:700;border-radius:10px;padding:8px;margin:0 0 10px;text-align:center}
 .qr{padding:16px 24px 8px;text-align:center}
 .qr #codigo{display:inline-block;padding:10px;background:#fff;border-radius:14px;box-shadow:0 0 0 1px var(--line)}
 .qr #codigo img,.qr #codigo svg{display:block;width:190px;height:190px}
@@ -72,7 +78,13 @@ body.navidad{--cream:#f6efe6;--gold:#b8892f;--line:#e4d3c3;background:radial-gra
       <div class="dato"><small>Cuándo</small><div id="cuando"></div></div>
       <div class="dato"><small>Dónde <span class="nueva" id="nueva" hidden>DIRECCIÓN NUEVA</span></small><div id="donde"></div><a id="mapa" target="_blank" rel="noopener">Abrir en el mapa ↗</a></div>
     </div>
-    <div class="qr"><div id="codigo"></div><p>Muestra este código en la puerta</p></div>
+    <div class="pendiente" id="pendiente" hidden>
+      <p class="aviso">⏳ Tu lugar todavía no está confirmado</p>
+      <p>Tu entrada con código QR se activa en cuanto pagues tu registro de <strong id="precio"></strong> (incluye materiales para la clase).</p>
+      <a class="btn" id="pagar">Pagar y confirmar mi lugar</a>
+      <p class="nota">¿Ya pagaste? Vuelve a abrir este enlace en unos minutos o escríbeme por WhatsApp.</p>
+    </div>
+    <div class="qr" id="bloqueqr"><div id="codigo"></div><p>Muestra este código en la puerta</p></div>
     <div class="acciones">
       <button class="btn" id="confirmar">Sí, ahí estaré ✓</button>
       <div class="listo" id="confirmada" hidden>¡Confirmada! Te espero 💛</div>
@@ -90,7 +102,7 @@ const EVENTOS = {
   'cafe-navideno-2026-11-28': {titulo: 'Café navideño entre amigas ☕🎄', cuando: 'Sábado 28 de noviembre · 6:00 p. m.', tema: 'navidad'},
   'piel-de-angel-2026-12-01-miami': {titulo: 'Piel de Ángel · Edición Navidad', cuando: 'Martes 1 de diciembre · 7:30 p. m.', zona: 'Doral, Miami'},
   'piel-de-angel-2026-12-03-orlando': {titulo: 'Piel de Ángel · Edición Navidad', cuando: 'Jueves 3 de diciembre · 7:00 p. m.', zona: 'Central Florida Pkwy, Orlando'},
-  'glam-navideno-2026-12-22-utah': {titulo: 'Glam Navideño · Clase de maquillaje', cuando: 'Martes 22 de diciembre · 7:00 p. m.', zona: 'South Jordan Pkwy, South Jordan'}
+  'glam-navideno-2026-12-22-utah': {titulo: 'Glam Navideño · Clase de maquillaje', cuando: 'Martes 22 de diciembre · 7:00 p. m.', zona: 'South Jordan Pkwy, South Jordan', pago: '/clase-22-diciembre-utah/?pagar=', precio: '$29'}
 };
 const $ = id => document.getElementById(id);
 const id = new URLSearchParams(location.search).get('id') || '';
@@ -122,6 +134,17 @@ function marcarLlegada(llego){
   $('donde').textContent = dir;
   if (e.evento.endsWith('2026-11-28')) $('nueva').hidden = false;
   $('mapa').href = 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(dir);
+  if (ev.pago && !e.pagado) {
+    // Sin pago no hay entrada: en vez del QR, el botón para pagar
+    document.title = 'Reserva de ' + e.nombre + ' · pendiente de pago';
+    $('precio').textContent = ev.precio || '';
+    $('pagar').href = ev.pago + id;
+    $('pendiente').hidden = false; $('bloqueqr').hidden = true; $('confirmar').hidden = true;
+    document.querySelector('.kicker').textContent = 'Reserva pendiente de pago';
+    if (clave) { const a = document.createElement('div'); a.className = 'sinpago'; a.textContent = 'SIN PAGAR — no tiene entrada'; $('marcar').before(a); $('marcar').hidden = false; marcarLlegada(e.llego); }
+    $('cargando').hidden = true; $('ticket').hidden = false;
+    return;
+  }
   const qr = qrcode(0, 'M'); qr.addData(location.origin + '/entrada?id=' + id); qr.make();
   $('codigo').innerHTML = qr.createSvgTag({cellSize: 6, margin: 0, scalable: true});
   if (e.confirmada) { $('confirmar').hidden = true; $('confirmada').hidden = false; }

@@ -90,6 +90,8 @@ function waNumero(tel){
 }
 function mensaje(r){
   const ev = EVENTOS[r.evento], primer = r.nombre.trim().split(/\s+/)[0];
+  if (r.evento.startsWith('glam-') && !r.pagado_en)
+    return `¡Hola, ${primer}! 💛 Soy Ángel Guerra.\n\nVi que te registraste para ${ev.nombre}, ¡qué alegría! Tu lugar se confirma cuando pagas el registro de $29 (incluye materiales para la clase). Aquí lo haces en un minuto:\n${SITIO}/clase-22-diciembre-utah/?pagar=${r.id}\n\nEn cuanto pagues te llega tu entrada con código QR. Cualquier duda, me escribes por aquí. ✨`;
   return `¡Hola, ${primer}! 💛 Soy Ángel Guerra.\n\nAquí tienes tu entrada personal para ${ev.nombre}:\n${SITIO}/entrada?id=${r.id}\n\n📅 ${ev.cuando}` + (ev.dir ? `\n📍 ${ev.dir}` : '') + `\n\nÁbrela y toca «Sí, ahí estaré» para guardar tu lugar. En la puerta solo muestras el código. ✨`;
 }
 const hoy = d => d && new Date(d).toDateString() === new Date().toDateString();
@@ -108,7 +110,7 @@ function pintar(){
       html += `<div class="fila"><div class="quien"><strong>${esc(r.nombre)}</strong><span>${esc(r.telefono || '')}</span>
         <div class="marcas"><span class="m ${enviada?'si':''}">${enviada?'Enviada':'Sin enviar'}</span>${ev.startsWith('glam-')?`<span class="m ${r.pagado_en?'si':''}">${r.pagado_en?'Pagó 💳':'Sin pagar'}</span>`:''}<span class="m ${r.confirmada_en?'si':''}">${r.confirmada_en?'Confirmó ✓':'Sin confirmar'}</span><button class="m llega ${r.llego_en?'si':''}" data-llega="${r.id}">${r.llego_en?'Llegó ✓':'Marcar llegada'}</button></div></div>
         <a class="ver" href="/entrada?id=${r.id}" target="_blank">Ver</a>
-        <a class="wa ${enviada?'ya':''}" data-id="${r.id}" target="_blank" rel="noopener" href="https://wa.me/${waNumero(r.telefono)}?text=${encodeURIComponent(mensaje(r))}">${enviada?'Reenviar':'WhatsApp'}</a></div>`;
+        <a class="wa ${enviada?'ya':''}" data-id="${r.id}" target="_blank" rel="noopener" href="https://wa.me/${waNumero(r.telefono)}?text=${encodeURIComponent(mensaje(r))}">${(r.evento.startsWith('glam-')&&!r.pagado_en)?'Cobrar 💳':(enviada?'Reenviar':'WhatsApp')}</a></div>`;
     }
   }
   $('lista').innerHTML = html;
@@ -124,6 +126,7 @@ document.addEventListener('click', async e => {
   }
   const a = e.target.closest('a.wa'); if (!a) return;
   const r = filas.find(x => x.id === a.dataset.id);
+  if (r && r.evento.startsWith('glam-') && !r.pagado_en) return; // mensaje de cobro: no cuenta como entrada enviada
   rpc('marcar_entrada', {p_clave: clave, p_id: a.dataset.id, p_que: 'enviada'});
   if (r) { r.entrada_enviada_en = new Date().toISOString(); setTimeout(pintar, 300); }
 });
