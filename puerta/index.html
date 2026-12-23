@@ -170,7 +170,7 @@ async function alLeer(texto){
   r.llego_en = new Date().toISOString();
   try { navigator.vibrate && navigator.vibrate(150); } catch (e) {}
   const llegaron = filas.filter(x => x.evento === r.evento && x.llego_en).length;
-  const total = filas.filter(x => x.evento === r.evento).length;
+  const total = filas.filter(x => x.evento === r.evento && x.pagado_en && !/^prueba/i.test(x.nombre || '')).length;
   mostrar('ok', `✓ Bienvenida, ${r.nombre.trim().split(/\s+/)[0]}`, `${r.nombre} · llegó a las ${horaCorta(r.llego_en)}\nVan ${llegaron} de ${total}`);
 }
 function leer(){
